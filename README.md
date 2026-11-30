@@ -76,12 +76,20 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     cd toggle-master-monolith
     ```
 
-3.  **Construa e inicie os contêineres:**
+3.  **Crie o arquivo `.env` com a configuração da aplicação:**
+    O `docker-compose.yaml` não guarda a configuração do banco (host, porta, usuário e senha). Ele lê esses valores do arquivo `.env`, que fica fora do versionamento (está no `.gitignore`). Copie o modelo e ajuste os valores:
+    ```bash
+    cp .env.sample .env
+    ```
+    Se alguma variável estiver faltando, o `docker compose` se recusa a subir e diz qual é.
+
+
+4.  **Construa e inicie os contêineres:**
     ```bash
     docker-compose up --build
     ```
 
-4.  **Verifique se a aplicação está no ar:**
+5.  **Verifique se a aplicação está no ar:**
     Abra um novo terminal e execute o seguinte comando `curl`:
     ```bash
     curl http://localhost:5000/health
@@ -93,7 +101,7 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     }
     ```
 
-5.  **Para encerrar a execução:**
+6.  **Para encerrar a execução:**
     No terminal onde o `docker-compose` está rodando, pressione `Ctrl + C`. Em seguida, para garantir que os contêineres e a rede sejam removidos, execute:
     ```bash
     docker-compose down
