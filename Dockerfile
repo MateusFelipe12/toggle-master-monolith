@@ -13,9 +13,10 @@ COPY entrypoint.sh .
 
 RUN chmod +x entrypoint.sh
 
-COPY wait_for_db.py app.py ./
+COPY config.py wait_for_db.py app.py ./
+
+ENV PORT=5000
 
 EXPOSE 5000
 
 ENTRYPOINT ["sh", "./entrypoint.sh"]
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]

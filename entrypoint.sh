@@ -2,22 +2,14 @@
 set -eu
 
 # O que este script faz:
-# 1. Checa as variáveis de ambiente para o banco de dados.
-# 2. Entra em um loop que tenta se conectar ao banco de dados.
-# 3. Só sai do loop quando o banco de dados está pronto para aceitar conexões.
-# 4. Executa o comando de inicialização do banco de dados.
-# 5. Inicia o servidor Gunicorn.
+# 1. Valida as variáveis de ambiente e aguarda o banco de dados aceitar
+#    conexões (as duas coisas em wait_for_db.py).
+# 2. Executa o comando de inicialização do banco de dados.
+# 3. Inicia o servidor Gunicorn na porta definida em PORT.
 
-# Verifique se as variáveis de ambiente do banco de dados estão definidas
-if [ -z "$DB_HOST" ] || [ -z "$DB_PORT" ] || [ -z "$DB_NAME" ]; then
-  echo "Erro: As variáveis de ambiente do banco de dados (DB_HOST, DB_PORT, DB_NAME) devem ser definidas."
-  exit 1
-fi
-
-echo "Aguardando o banco de dados em ${DB_HOST}:${DB_PORT}..."
-
-# Aguarda o banco de dados ficar disponível (loop e timeout em wait_for_db.py).
-# Se o banco não subir dentro de DB_WAIT_TIMEOUT, o script falha e o `set -e`
+# Valida a configuração (via config.py) e aguarda o banco de dados ficar
+# disponível (loop e timeout em wait_for_db.py). Se faltar uma variável ou o
+# banco não subir dentro de DB_WAIT_TIMEOUT, o script falha e o `set -e`
 # encerra o container.
 python wait_for_db.py
 
@@ -29,6 +21,7 @@ if command -v flask >/dev/null 2>&1; then
   flask init-db || true
 fi
 
-# Inicia a aplicação principal (Gunicorn)
+# Inicia a aplicação principal (Gunicorn). PORT vazia usa o padrão 5000,
+# igual ao config.py.
 echo "Iniciando o servidor Gunicorn..."
-exec gunicorn --bind 0.0.0.0:5000 app:app
+exec gunicorn --bind "0.0.0.0:${PORT:-5000}" app:app

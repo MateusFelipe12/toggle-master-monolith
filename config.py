@@ -29,6 +29,17 @@ def port(name, default):
     return value
 
 
+def seconds(name, default):
+    raw = os.getenv(name) or default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ConfigError(f"{name} deve ser um número inteiro de segundos, recebido: {raw!r}") from None
+    if value < 1:
+        raise ConfigError(f"{name} deve ser maior que zero, recebido: {value}")
+    return value
+
+
 _missing = [name for name in REQUIRED if not os.getenv(name)]
 if _missing:
     raise ConfigError(
@@ -42,6 +53,7 @@ DB_NAME = os.environ["DB_NAME"]
 DB_USER = os.environ["DB_USER"]
 DB_PASSWORD = os.environ["DB_PASSWORD"]
 DB_PORT = port("DB_PORT", "5432")
+DB_WAIT_TIMEOUT = seconds("DB_WAIT_TIMEOUT", "60")
 
 # Porta HTTP da aplicação.
 PORT = port("PORT", "5000")
