@@ -22,20 +22,13 @@ except RuntimeError as e:
     print(f"Erro de configuração: {e}", file=sys.stderr)
     sys.exit(1)
 
-print(f"Aguardando o banco de dados em {config.DB_HOST}:{config.DB_PORT}...")
+print(f"Aguardando o banco de dados em {config.DB_TARGET}...")
 
 deadline = time.monotonic() + config.DB_WAIT_TIMEOUT
 
 while True:
     try:
-        psycopg2.connect(
-            host=config.DB_HOST,
-            port=config.DB_PORT,
-            dbname=config.DB_NAME,
-            user=config.DB_USER,
-            password=config.DB_PASSWORD,
-            connect_timeout=3,
-        ).close()
+        psycopg2.connect(config.DATABASE_URL, connect_timeout=3).close()
         break
     except psycopg2.OperationalError as e:
         if time.monotonic() > deadline:

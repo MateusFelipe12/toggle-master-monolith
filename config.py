@@ -11,7 +11,10 @@ que importa este módulo).
 
 import os
 
-REQUIRED = ("DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD")
+import psycopg2
+from psycopg2.extensions import parse_dsn
+
+DATABASE_URL_FORMAT = "postgresql://usuario:senha@host:porta/banco"
 
 
 class ConfigError(RuntimeError):
@@ -40,19 +43,45 @@ def seconds(name, default):
     return value
 
 
-_missing = [name for name in REQUIRED if not os.getenv(name)]
-if _missing:
-    raise ConfigError(
-        "Variáveis de ambiente obrigatórias ausentes: "
-        + ", ".join(_missing)
-        + ". Veja o .env.sample."
-    )
+def database_url(name):
+    """Lê a string de conexão do banco e confere se ela localiza o recurso.
 
-DB_HOST = os.environ["DB_HOST"]
-DB_NAME = os.environ["DB_NAME"]
-DB_USER = os.environ["DB_USER"]
-DB_PASSWORD = os.environ["DB_PASSWORD"]
-DB_PORT = port("DB_PORT", "5432")
+    O parse_dsn usa o mesmo parser do libpq que o psycopg2.connect usa, sem
+    abrir conexão: aceita o formato URL (postgresql://...) e o chave=valor, e
+    lança ProgrammingError se a sintaxe for inválida. Ele não confere se o
+    banco existe nem se a senha está certa; isso fica com o wait_for_db.py.
+
+    Host, banco e usuário são obrigatórios: sem host, o libpq tentaria em
+    silêncio um banco local pelo socket Unix; sem banco ou usuário, usaria o
+    nome do usuário do sistema operacional.
+
+    As mensagens de erro nunca repetem o valor recebido, porque ele carrega a
+    senha.
+    """
+    raw = os.getenv(name)
+    if not raw:
+        raise ConfigError(
+            f"Variável de ambiente obrigatória ausente: {name}. "
+            f"Formato: {DATABASE_URL_FORMAT}. Veja o .env.sample."
+        )
+    try:
+        params = parse_dsn(raw)
+    except psycopg2.ProgrammingError:
+        raise ConfigError(
+            f"{name} não é uma string de conexão válida. Formato: {DATABASE_URL_FORMAT}. "
+            "Caracteres especiais na senha precisam ser codificados (ex.: @ vira %40)."
+        ) from None
+    missing = [key for key in ("host", "dbname", "user") if not params.get(key)]
+    if missing:
+        raise ConfigError(f"{name} sem {', '.join(missing)}. Formato: {DATABASE_URL_FORMAT}.")
+    return raw, params
+
+
+DATABASE_URL, _db_params = database_url("DATABASE_URL")
+
+# Destino do banco sem credenciais, para as mensagens de log.
+DB_TARGET = f"{_db_params['host']}:{_db_params.get('port') or 5432}/{_db_params['dbname']}"
+
 DB_WAIT_TIMEOUT = seconds("DB_WAIT_TIMEOUT", "60")
 
 # Porta HTTP da aplicação.
