@@ -1,16 +1,16 @@
 # 12-Factor App no ToggleMaster
 
-Leitura do código desta fase (`app.py`, `Dockerfile`, `entrypoint.sh`, `docker-compose.yaml`, `requirements.txt`) contra os [12 fatores](https://12factor.net/). A coluna **Situação** diz o que o repositório já faz. A coluna **Ajuste para produção** diz o que falta para um ambiente mais robusto.
+Leitura do código desta fase (`app.py`, `config.py`, `wait_for_db.py`, `Dockerfile`, `entrypoint.sh`, `docker-compose.yaml`, `.env.sample`, `requirements.txt`) contra os [12 fatores](https://12factor.net/). A coluna **Situação** diz o que o repositório já faz. A coluna **Ajuste para produção** diz o que falta para um ambiente mais robusto.
 
 | # | Fator | Situação | Ajuste para produção |
 |---|---|---|---|
 | 1 | Codebase | Um repositório acompanha o monolito. O deploy local e o da EC2 nascem do mesmo código. | Manter um único repositório enquanto a aplicação for um processo só. |
 | 2 | Dependencies | `requirements.txt` fixa Flask, Werkzeug, psycopg2-binary e gunicorn. A imagem Docker instala essa lista. | Na EC2, instalar sempre dentro do `venv` a partir desse arquivo, sem pacote solto no sistema. |
-| 3 | Config | Host, nome, usuário e senha do banco vêm de variável de ambiente. O Compose local e a EC2 usam os mesmos nomes. | A porta `5000` está fixa no `app.py`, no `Dockerfile` e no `entrypoint.sh`. `DB_PORT` é exigida pelo entrypoint e ignorada pelo `psycopg2`, que usa 5432. Levar porta da API e porta do banco para o ambiente. |
+| 3 | Config | Toda a configuração vem de variável de ambiente (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_WAIT_TIMEOUT` e `PORT`), e o `.env.sample` lista todas. O `config.py` valida tudo na inicialização: variável obrigatória ausente ou porta inválida impede a aplicação de subir e a mensagem diz qual variável corrigir. O Compose lê os valores do `.env`, que fica fora do Git. | Na EC2 o `.env` fica no disco da instância (com `chmod 600`). O passo seguinte é guardar a senha no AWS Secrets Manager ou no SSM Parameter Store e injetar na subida. |
 | 4 | Backing services | O Postgres é um recurso anexado. Trocar o host de `db` (Compose) para o endpoint do RDS não muda código. | Tratar o RDS como recurso substituível: endpoint, banco e usuário só no ambiente da EC2. |
 | 5 | Build, release, run | A imagem Docker separa build (`pip install`) de execução (`gunicorn`). | O guia da EC2 instala dependências na máquina no momento do deploy. Isso mistura build e run. O caminho alinhado ao fator é publicar a imagem já construída e só injetar config na subida. |
 | 6 | Processes | O estado das flags fica na tabela `flags`. O processo da API não guarda flag em memória. | Manter a API sem estado local para poder trocar a instância sem perder dado. |
-| 7 | Port binding | O Gunicorn escuta em `0.0.0.0:5000` e exporta HTTP. O serviço é acessível pelo IP da EC2 sem um servidor web externo. | Documentar a porta no security group (`sg-ec2` libera 5000). |
+| 7 | Port binding | O Gunicorn escuta em `0.0.0.0:$PORT` (padrão 5000) e exporta HTTP. O serviço é acessível pelo IP da EC2 sem um servidor web externo. Na imagem Docker a porta interna é fixa em 5000 e o Compose publica no host a porta de `PORT`. | Manter a regra do security group alinhada ao `PORT` (`sg-ec2` libera 5000). |
 | 8 | Concurrency | O comando de subida não define workers. O processo atende no modelo padrão de um worker. | Escalar por processo (mais workers ou mais EC2) atrás de um balanceador, quando o MVP passar da validação. |
 | 9 | Disposability | O entrypoint espera o banco antes de servir, o que evita subir a API cedo demais. | O Gunicorn em foreground morre com a sessão SSH. Um unit `systemd` (ou o container com política de restart) sobe de novo sozinho e encerra com SIGTERM. |
 | 10 | Dev/prod parity | Os dois lados usam Python 3, Flask, Gunicorn e Postgres, e a mesma lista de variáveis `DB_*`. | Local sobe API e Postgres no Compose. A entrega sobe Python direto na EC2 e RDS gerenciado. Aproximar os dois usando a mesma imagem nos dois ambientes. |
@@ -23,4 +23,4 @@ Config do banco fora do código, Postgres como backing service, dependências de
 
 ## O que a documentação de produção precisa assumir
 
-Porta e demais parâmetros só por ambiente, artefato construído uma vez e executado depois, processo que sobrevive ao logout e log só em stdout. O diagrama em [arquitetura.md](arquitetura.md) já separa computação e banco. Os quatro pontos acima são o passo seguinte dentro dessa mesma arquitetura.
+Porta e demais parâmetros já vêm só do ambiente e são validados na subida. Faltam o artefato construído uma vez e executado depois, o processo que sobrevive ao logout e o log só em stdout. O diagrama em [arquitetura.md](arquitetura.md) já separa computação e banco. Os três pontos acima são o passo seguinte dentro dessa mesma arquitetura.

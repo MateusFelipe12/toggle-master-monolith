@@ -90,7 +90,7 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     ```
 
 5.  **Verifique se a aplicação está no ar:**
-    Abra um novo terminal e execute o seguinte comando `curl`:
+    Abra um novo terminal e execute o seguinte comando `curl` (se você mudou `PORT` no `.env`, troque `5000` pela porta escolhida):
     ```bash
     curl http://localhost:5000/health
     ```
@@ -196,7 +196,7 @@ Sua missão é pegar esta aplicação monolítica e implantá-la na AWS. O ambie
 
 Este guia assume que você já criou uma instância EC2 e um banco de dados RDS, e que consegue se conectar à sua EC2 via SSH.
 
-> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta `5000` (para a aplicação) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta `5432` vindo do Security Group da sua EC2.
+> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a definida em `DB_PORT`) vindo do Security Group da sua EC2.
 
 > **Versão do Python:** a aplicação usa **Python 3.9.25** (a mesma versão da imagem do `Dockerfile`), declarado no arquivo `.python-version`. O `requirements.txt` foi gerado para essa versão, então **não use o `python3` do sistema**: ele muda conforme a distribuição e pode quebrar a instalação das dependências. Os passos abaixo usam o [uv](https://docs.astral.sh/uv/), que lê o `.python-version` e instala a versão correta.
 
@@ -265,27 +265,44 @@ Escolha a opção correspondente ao sistema operacional da sua instância EC2.
 
 Após instalar as dependências, siga estes passos para configurar e rodar a aplicação.
 
-1.  **Exporte as variáveis de ambiente:**
-    A aplicação precisa saber como se conectar ao banco de dados RDS. Execute os comandos `export` abaixo, substituindo os valores pelos dados do seu RDS.
-
-    > **⚠️ AVISO DE SEGURANÇA:** Estes comandos armazenam as credenciais apenas na sessão atual do terminal. **NUNCA** salve suas senhas e endpoints diretamente no código ou em scripts versionados no Git!
+1.  **Configure as variáveis de ambiente:**
+    A aplicação lê toda a configuração do ambiente, e o arquivo `.env.sample` lista todas as variáveis. Copie o modelo, edite o `.env` (com `nano .env` ou `vi .env`) preenchendo os dados do seu RDS e carregue o arquivo no terminal:
 
     ```bash
-    export DB_HOST='<aqui-vai-o-endpoint-do-seu-rds>'
-    export DB_NAME='<nome-do-banco-de-dados-que-voce-criou>'
-    export DB_USER='<usuario-admin-do-rds>'
-    export DB_PASSWORD='<senha-do-usuario-admin>'
+    cp .env.sample .env
+    chmod 600 .env    # só o seu usuário consegue ler o arquivo
+    # edite o .env: DB_HOST, DB_NAME, DB_USER e DB_PASSWORD com os dados do RDS
+    set -a; . ./.env; set +a
     ```
+
+    O `set -a` faz o shell exportar todas as variáveis lidas do arquivo, como se cada linha tivesse um `export`. Elas valem só para a sessão atual do terminal: ao abrir uma nova sessão SSH, rode o `set -a; . ./.env; set +a` de novo.
+
+    | Variável | Obrigatória | Valor na EC2 |
+    | :-- | :-- | :-- |
+    | `DB_HOST` | sim | Endpoint do RDS (no `.env.sample` está `db`, que só vale no Compose) |
+    | `DB_NAME` | sim | Nome do banco criado no RDS |
+    | `DB_USER` | sim | Usuário admin do RDS |
+    | `DB_PASSWORD` | sim | Senha do usuário admin |
+    | `DB_PORT` | não (padrão `5432`) | Porta do RDS |
+    | `PORT` | não (padrão `5000`) | Porta HTTP da aplicação |
+
+    O `DB_WAIT_TIMEOUT` também está no `.env.sample`, mas só é usado pelo `entrypoint.sh` do Docker.
+
+    > **⚠️ AVISO DE SEGURANÇA:** O `.env` está no `.gitignore` e nunca deve ser commitado. **NUNCA** salve suas senhas e endpoints diretamente no código ou em arquivos versionados no Git!
+
+    Se faltar uma variável obrigatória (ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra com `Worker failed to boot` e a última linha do erro diz qual variável corrigir.
 
 2.  **Inicie a aplicação com Gunicorn:**
     Gunicorn é um servidor WSGI recomendado para produção. O comando `0.0.0.0` faz com que a aplicação escute em todas as interfaces de rede da EC2, tornando-a acessível publicamente.
 
     ```bash
-    gunicorn --bind 0.0.0.0:5000 app:app
+    gunicorn --bind "0.0.0.0:${PORT:-5000}" app:app
     ```
 
+    `${PORT:-5000}` usa a porta definida em `PORT` ou, se ela não estiver definida, a `5000`.
+
 3.  **Verifique o acesso:**
-    A aplicação estará rodando. Agora você pode acessá-la usando o IP Público ou o DNS Público da sua instância EC2, seguido da porta `5000`.
+    A aplicação estará rodando. Agora você pode acessá-la usando o IP Público ou o DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).
     Exemplo: `http://54.207.111.222:5000/health`
 
 > **Nota:** O comando `gunicorn` acima executa a aplicação no *foreground*. Se você fechar sua sessão SSH, a aplicação irá parar. Em um ambiente de produção real, usaríamos um gerenciador de processos como `systemd` para rodar a aplicação como um serviço, mas para este desafio, rodar no foreground é suficiente.
