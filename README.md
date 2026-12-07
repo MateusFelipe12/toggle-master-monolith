@@ -113,6 +113,8 @@ Você pode usar o Postman ou `curl` para interagir com a API rodando localmente 
 
 | Método | Endpoint                    | Body (Exemplo)                           | Descrição                      |
 | :----- | :-------------------------- | :--------------------------------------- | :------------------------------- |
+| `GET`  | `/health`                   | N/A                                      | *Liveness*: responde `200` enquanto o processo estiver de pé, sem consultar o banco. |
+| `GET`  | `/ready`                    | N/A                                      | *Readiness*: responde `200` se o banco aceita conexão e a tabela `flags` existe; senão, `503`. |
 | `POST` | `/flags`                    | `{"name": "new-feature", "is_enabled": true}` | Cria uma nova feature flag.      |
 | `GET`  | `/flags`                    | N/A                                      | Lista todas as flags existentes. |
 | `GET`  | `/flags/<nome-da-flag>`     | N/A                                      | Retorna o status de uma flag.    |
@@ -313,6 +315,8 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
 4.  **Verifique o acesso:**
     A aplicação estará rodando. Agora você pode acessá-la usando o IP Público ou o DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).
     Exemplo: `http://54.207.111.222:5000/health`
+
+    Para confirmar que a aplicação também alcança o RDS e a tabela existe, acesse `/ready` (exemplo: `http://54.207.111.222:5000/ready`). A resposta deve ser `{"status": "ready"}`. Se vier `503` com `{"status": "unavailable"}`, o motivo aparece no log do Gunicorn. Em um health check de balanceador de carga, use o `/ready`: ele tira a instância do ar quando ela não consegue atender requisições.
 
 > **Nota:** O comando `gunicorn` acima executa a aplicação no *foreground*. Se você fechar sua sessão SSH, a aplicação irá parar. Em um ambiente de produção real, usaríamos um gerenciador de processos como `systemd` para rodar a aplicação como um serviço, mas para este desafio, rodar no foreground é suficiente.
 

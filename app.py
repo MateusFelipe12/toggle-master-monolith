@@ -6,8 +6,8 @@ import config
 
 app = Flask(__name__)
 
-def get_db_connection():
-    return psycopg2.connect(config.DATABASE_URL)
+def get_db_connection(**kwargs):
+    return psycopg2.connect(config.DATABASE_URL, **kwargs)
 
 def init_db():
     """Cria a tabela flags. Erros do banco sobem para quem chamou."""
@@ -38,6 +38,20 @@ def init_db_command():
 @app.route('/health', methods=['GET'])
 def health_check():
     return jsonify({"status": "ok"}), 200
+
+@app.route('/ready', methods=['GET'])
+def readiness_check():
+    try:
+        conn = get_db_connection(connect_timeout=2)
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1 FROM flags LIMIT 1")
+        finally:
+            conn.close()
+    except psycopg2.Error as e:
+        app.logger.warning("Readiness falhou: %s", str(e).strip())
+        return jsonify({"status": "unavailable"}), 503
+    return jsonify({"status": "ready"}), 200
 
 @app.route('/flags', methods=['POST'])
 def create_flag():
