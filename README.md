@@ -292,7 +292,16 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
 
     Se faltar uma variável obrigatória (ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra com `Worker failed to boot` e a última linha do erro diz qual variável corrigir.
 
-2.  **Inicie a aplicação com Gunicorn:**
+2.  **Crie a tabela no banco:**
+    Antes da primeira subida, crie a tabela `flags` no RDS. O comando pode ser repetido sem risco, porque só cria a tabela se ela não existir:
+
+    ```bash
+    flask init-db
+    ```
+
+    Se der certo, a última linha é `Tabela 'flags' inicializada com sucesso.`. Se falhar, o comando mostra `Error: Falha ao inicializar o banco de dados: ...` com o motivo e sai com erro. Nesse caso, corrija o problema antes de subir a aplicação, porque sem a tabela toda requisição às flags falha.
+
+3.  **Inicie a aplicação com Gunicorn:**
     Gunicorn é um servidor WSGI recomendado para produção. O comando `0.0.0.0` faz com que a aplicação escute em todas as interfaces de rede da EC2, tornando-a acessível publicamente.
 
     ```bash
@@ -301,7 +310,7 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
 
     `${PORT:-5000}` usa a porta definida em `PORT` ou, se ela não estiver definida, a `5000`.
 
-3.  **Verifique o acesso:**
+4.  **Verifique o acesso:**
     A aplicação estará rodando. Agora você pode acessá-la usando o IP Público ou o DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).
     Exemplo: `http://54.207.111.222:5000/health`
 

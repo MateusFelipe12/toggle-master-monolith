@@ -15,7 +15,7 @@ Leitura do código desta fase (`app.py`, `config.py`, `wait_for_db.py`, `Dockerf
 | 9 | Disposability | O entrypoint espera o banco antes de servir, o que evita subir a API cedo demais. | O Gunicorn em foreground morre com a sessão SSH. Um unit `systemd` (ou o container com política de restart) sobe de novo sozinho e encerra com SIGTERM. |
 | 10 | Dev/prod parity | Os dois lados usam Python 3, Flask, Gunicorn e Postgres, e a mesma lista de variáveis `DB_*`. | Local sobe API e Postgres no Compose. A entrega sobe Python direto na EC2 e RDS gerenciado. Aproximar os dois usando a mesma imagem nos dois ambientes. |
 | 11 | Logs | Mensagens do entrypoint e do Flask saem em stdout/stderr. | Tratar essa saída como stream: journald na EC2 ou o driver de log do container. |
-| 12 | Admin processes | `flask init-db` cria a tabela `flags` (`CREATE TABLE IF NOT EXISTS`) como comando separado, chamado pelo entrypoint quando o banco fica pronto. | Rodar a migração como tarefa única, antes de abrir o processo para tráfego. |
+| 12 | Admin processes | `flask init-db` cria a tabela `flags` (`CREATE TABLE IF NOT EXISTS`) como comando separado, chamado pelo entrypoint quando o banco fica pronto. Se falhar, o comando sai com erro e o container não sobe. Na EC2 ele é rodado à mão antes do Gunicorn, como manda o README. | Rodar a migração como tarefa única, antes de abrir o processo para tráfego. |
 
 ## O que a fase já aproveita
 

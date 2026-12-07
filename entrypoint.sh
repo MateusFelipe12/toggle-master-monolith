@@ -4,7 +4,7 @@ set -eu
 # O que este script faz:
 # 1. Valida as variáveis de ambiente e aguarda o banco de dados aceitar
 #    conexões (as duas coisas em wait_for_db.py).
-# 2. Executa o comando de inicialização do banco de dados.
+# 2. Cria a tabela do banco (flask init-db). Se falhar, o container encerra.
 # 3. Inicia o servidor Gunicorn na porta definida em PORT.
 
 # Valida a configuração (via config.py) e aguarda o banco de dados ficar
@@ -15,11 +15,10 @@ python wait_for_db.py
 
 echo "Banco de dados disponível!"
 
-# Executa o comando de inicialização/migração do banco de dados (se existir)
-if command -v flask >/dev/null 2>&1; then
-  echo "Executando a inicialização do banco de dados..."
-  flask init-db || true
-fi
+# Cria a tabela flags. Se o comando falhar, o `set -e` encerra o container
+# em vez de subir a aplicação sem a tabela.
+echo "Executando a inicialização do banco de dados..."
+flask init-db
 
 # Inicia a aplicação principal (Gunicorn). PORT vazia usa o padrão 5000,
 # igual ao config.py.

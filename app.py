@@ -10,30 +10,30 @@ def get_db_connection():
     return psycopg2.connect(config.DATABASE_URL)
 
 def init_db():
+    """Cria a tabela flags. Erros do banco sobem para quem chamou."""
     print("Tentando inicializar a tabela 'flags'...")
+    conn = get_db_connection()
     try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS flags (
-                id SERIAL PRIMARY KEY,
-                name VARCHAR(100) UNIQUE NOT NULL,
-                is_enabled BOOLEAN NOT NULL DEFAULT false,
-                created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-            );
-        """)
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS flags (
+                    id SERIAL PRIMARY KEY,
+                    name VARCHAR(100) UNIQUE NOT NULL,
+                    is_enabled BOOLEAN NOT NULL DEFAULT false,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
         conn.commit()
-        cur.close()
+    finally:
         conn.close()
-        print("Tabela 'flags' inicializada com sucesso.")
-    except psycopg2.OperationalError as e:
-        print(f"Erro de conexão ao inicializar o banco de dados: {e}")
-    except Exception as e:
-        print(f"Um erro inesperado ocorreu durante a inicialização do DB: {e}")
+    print("Tabela 'flags' inicializada com sucesso.")
 
 @app.cli.command("init-db")
 def init_db_command():
-    init_db()
+    try:
+        init_db()
+    except psycopg2.Error as e:
+        raise click.ClickException(f"Falha ao inicializar o banco de dados: {str(e).strip()}")
 
 @app.route('/health', methods=['GET'])
 def health_check():
