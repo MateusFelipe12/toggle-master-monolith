@@ -48,7 +48,7 @@ Arquivo editável: [diagrama/toggle-master-fase1.drawio](diagrama/toggle-master-
 
 O enunciado também cita 80 e 443. O processo desta fase escuta na porta definida em `PORT`, com padrão 5000 (`gunicorn --bind "0.0.0.0:${PORT:-5000}"`). A porta aberta para o teste público é a 5000. 80 e 443 entram no desenho se um proxy passar a terminar HTTP na frente do Gunicorn.
 
-A conexão com o RDS (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) entra só como variável de ambiente na sessão da EC2, carregada de um `.env` criado a partir do `.env.sample`. Esses valores ficam fora do código e do Git, e a aplicação não sobe se faltar algum. No Compose local os mesmos nomes vêm do `.env` e apontam para o serviço `db`.
+A conexão com o RDS entra como uma única string de conexão (`DATABASE_URL`), só como variável de ambiente na sessão da EC2, carregada de um `.env` criado a partir do `.env.sample`. Esse valor fica fora do código e do Git, e a aplicação não sobe se ele faltar ou estiver incompleto. No Compose local a mesma variável vem do `.env` e aponta para o serviço `db`.
 
 ## Decisões
 

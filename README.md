@@ -77,7 +77,7 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     ```
 
 3.  **Crie o arquivo `.env` com a configuração da aplicação:**
-    O `docker-compose.yaml` não guarda a configuração do banco (host, porta, usuário e senha). Ele lê esses valores do arquivo `.env`, que fica fora do versionamento (está no `.gitignore`). Copie o modelo e ajuste os valores:
+    O `docker-compose.yaml` não guarda a configuração do banco. Ele lê do arquivo `.env` a string de conexão usada pela aplicação (`DATABASE_URL`) e as credenciais do container Postgres local (`POSTGRES_USER`, `POSTGRES_PASSWORD` e `POSTGRES_DB`). O `.env` fica fora do versionamento (está no `.gitignore`). Copie o modelo e ajuste os valores:
     ```bash
     cp .env.sample .env
     ```
@@ -198,7 +198,7 @@ Sua missão é pegar esta aplicação monolítica e implantá-la na AWS. O ambie
 
 Este guia assume que você já criou uma instância EC2 e um banco de dados RDS, e que consegue se conectar à sua EC2 via SSH.
 
-> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a definida em `DB_PORT`) vindo do Security Group da sua EC2.
+> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a que estiver na `DATABASE_URL`) vindo do Security Group da sua EC2.
 
 > **Versão do Python:** a aplicação usa **Python 3.9.25** (a mesma versão da imagem do `Dockerfile`), declarado no arquivo `.python-version`. O `requirements.txt` foi gerado para essa versão, então **não use o `python3` do sistema**: ele muda conforme a distribuição e pode quebrar a instalação das dependências. Os passos abaixo usam o [uv](https://docs.astral.sh/uv/), que lê o `.python-version` e instala a versão correta.
 
@@ -273,7 +273,7 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
     ```bash
     cp .env.sample .env
     chmod 600 .env    # só o seu usuário consegue ler o arquivo
-    # edite o .env: DB_HOST, DB_NAME, DB_USER e DB_PASSWORD com os dados do RDS
+    # edite o .env: troque a DATABASE_URL pelos dados do RDS e apague o bloco POSTGRES_*
     set -a; . ./.env; set +a
     ```
 
@@ -281,18 +281,14 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
 
     | Variável | Obrigatória | Valor na EC2 |
     | :-- | :-- | :-- |
-    | `DB_HOST` | sim | Endpoint do RDS (no `.env.sample` está `db`, que só vale no Compose) |
-    | `DB_NAME` | sim | Nome do banco criado no RDS |
-    | `DB_USER` | sim | Usuário admin do RDS |
-    | `DB_PASSWORD` | sim | Senha do usuário admin |
-    | `DB_PORT` | não (padrão `5432`) | Porta do RDS |
+    | `DATABASE_URL` | sim | `postgresql://usuario:senha@endpoint-do-rds:5432/banco` |
     | `PORT` | não (padrão `5000`) | Porta HTTP da aplicação |
 
-    O `DB_WAIT_TIMEOUT` também está no `.env.sample`, mas só é usado pelo `entrypoint.sh` do Docker.
+    Caracteres especiais na senha precisam ser codificados na URL (`@` vira `%40`). As variáveis `POSTGRES_*` e o `DB_WAIT_TIMEOUT` também estão no `.env.sample`, mas só são usados no Docker.
 
     > **⚠️ AVISO DE SEGURANÇA:** O `.env` está no `.gitignore` e nunca deve ser commitado. **NUNCA** salve suas senhas e endpoints diretamente no código ou em arquivos versionados no Git!
 
-    Se faltar uma variável obrigatória (ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra com `Worker failed to boot` e a última linha do erro diz qual variável corrigir.
+    Se faltar uma variável obrigatória (ou a `DATABASE_URL` estiver incompleta, ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra com `Worker failed to boot` e a última linha do erro diz qual variável corrigir.
 
 2.  **Crie a tabela no banco:**
     Antes da primeira subida, crie a tabela `flags` no RDS. O comando pode ser repetido sem risco, porque só cria a tabela se ela não existir:
