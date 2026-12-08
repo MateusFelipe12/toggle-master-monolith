@@ -89,6 +89,8 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     docker-compose up --build
     ```
 
+    O contêiner roda o código copiado para a imagem no build, não os arquivos da sua máquina. Depois de alterar o código, rode o comando de novo com `--build` para a mudança aparecer.
+
 5.  **Verifique se a aplicação está no ar:**
     Abra um novo terminal e execute o seguinte comando `curl` (se você mudou `PORT` no `.env`, troque `5000` pela porta escolhida):
     ```bash
