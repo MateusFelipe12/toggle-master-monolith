@@ -1,0 +1,13 @@
+# Arquivos que não vão para o contexto de build do Docker. O Dockerfile já
+# copia os arquivos um a um, então isto é uma proteção: garante que segredos
+# (.env) e arquivos sem uso na imagem nunca entrem nela, mesmo se um dia o
+# Dockerfile passar a usar `COPY . .`.
+.env
+.git
+.github
+docs
+README.md
+venv
+.venv
+__pycache__
+*.pyc
