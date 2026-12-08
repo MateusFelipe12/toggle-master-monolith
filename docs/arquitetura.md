@@ -2,7 +2,7 @@
 
 ## Por que esta aplicação é um monolito
 
-O MVP é um único processo Python. Rotas HTTP, validação, SQL e a criação da tabela `flags` estão em `app.py`. O `Dockerfile` gera uma imagem só, e o `entrypoint.sh` espera o Postgres, roda `flask init-db` e sobe o Gunicorn no mesmo container.
+O MVP é um único processo Python. Rotas HTTP, validação, SQL e a criação da tabela `flags` estão em `app.py`. O `Dockerfile` gera uma imagem só, e o `entrypoint.sh` espera o Postgres, roda `flask init-db` e executa o comando padrão da imagem (`CMD`), que sobe o Gunicorn no mesmo container.
 
 Não há serviços separados para API, autenticação ou avaliação de flag. Um deploy publica a plataforma inteira.
 
@@ -46,7 +46,7 @@ Arquivo editável: [diagrama/toggle-master-fase1.drawio](diagrama/toggle-master-
 | `sg-ec2` | 22 só do IP de administração; 5000 da internet para a API | Cliente entra na EC2. SSH fica restrito |
 | `sg-rds` | 5432 com origem `sg-ec2` | Só a EC2 alcança o Postgres |
 
-O enunciado também cita 80 e 443. O processo desta fase escuta na porta definida em `PORT`, com padrão 5000 (`gunicorn --bind "0.0.0.0:${PORT:-5000}"`). A porta aberta para o teste público é a 5000. 80 e 443 entram no desenho se um proxy passar a terminar HTTP na frente do Gunicorn.
+O enunciado também cita 80 e 443. O processo desta fase escuta na porta definida em `PORT`, com padrão 5000 (`gunicorn app:app`, com endereço e porta lidos do `gunicorn.conf.py`). A porta aberta para o teste público é a 5000. 80 e 443 entram no desenho se um proxy passar a terminar HTTP na frente do Gunicorn.
 
 A conexão com o RDS entra como uma única string de conexão (`DATABASE_URL`), só como variável de ambiente na sessão da EC2, carregada de um `.env` criado a partir do `.env.sample`. Esse valor fica fora do código e do Git, e a aplicação não sobe se ele faltar ou estiver incompleto. No Compose local a mesma variável vem do `.env` e aponta para o serviço `db`.
 

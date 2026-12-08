@@ -288,7 +288,7 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
 
     > **⚠️ AVISO DE SEGURANÇA:** O `.env` está no `.gitignore` e nunca deve ser commitado. **NUNCA** salve suas senhas e endpoints diretamente no código ou em arquivos versionados no Git!
 
-    Se faltar uma variável obrigatória (ou a `DATABASE_URL` estiver incompleta, ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra com `Worker failed to boot` e a última linha do erro diz qual variável corrigir.
+    Se faltar uma variável obrigatória (ou a `DATABASE_URL` estiver incompleta, ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra antes de abrir a porta, com uma mensagem `Erro de configuração: ...` que diz qual variável corrigir.
 
 2.  **Crie a tabela no banco:**
     Antes da primeira subida, crie a tabela `flags` no RDS. O comando pode ser repetido sem risco, porque só cria a tabela se ela não existir:
@@ -303,10 +303,10 @@ Após instalar as dependências, siga estes passos para configurar e rodar a apl
     Gunicorn é um servidor WSGI recomendado para produção. O comando `0.0.0.0` faz com que a aplicação escute em todas as interfaces de rede da EC2, tornando-a acessível publicamente.
 
     ```bash
-    gunicorn --bind "0.0.0.0:${PORT:-5000}" app:app
+    gunicorn app:app
     ```
 
-    `${PORT:-5000}` usa a porta definida em `PORT` ou, se ela não estiver definida, a `5000`.
+    Rode o comando na pasta do projeto: o Gunicorn carrega dali o `gunicorn.conf.py`, que define o endereço (`0.0.0.0`) e a porta (`PORT`, ou `5000` se ela não estiver definida). Ajustes do Gunicorn, como o número de workers, podem ser passados pela variável `GUNICORN_CMD_ARGS` (exemplo: `GUNICORN_CMD_ARGS="--workers 3"`).
 
 4.  **Verifique o acesso:**
     A aplicação estará rodando. Agora você pode acessá-la usando o IP Público ou o DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).

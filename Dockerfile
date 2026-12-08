@@ -13,10 +13,10 @@ COPY entrypoint.sh .
 
 RUN chmod +x entrypoint.sh
 
-COPY config.py wait_for_db.py app.py ./
+COPY config.py wait_for_db.py gunicorn.conf.py app.py ./
 
-ENV PORT=5000
-
+# Documenta a porta padrão do processo (PORT, padrão 5000 no config.py).
 EXPOSE 5000
 
 ENTRYPOINT ["sh", "./entrypoint.sh"]
+CMD ["gunicorn", "app:app"]
