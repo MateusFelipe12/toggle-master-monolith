@@ -1,14 +1,26 @@
+
+x-app: &app
+  build: .
+  environment:
+    - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
+    - DB_WAIT_TIMEOUT=${DB_WAIT_TIMEOUT:-60}
+
 services:
-  app:
-    build: .
-    ports:
-      - "${PORT:-5000}:5000"
-    environment:
-      - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
-      - DB_WAIT_TIMEOUT=${DB_WAIT_TIMEOUT:-60}
+  migrate:
+    <<: *app
+    command: ["flask", "init-db"]
     depends_on:
       db:
         condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "${PORT:-5000}:5000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   db:
     image: postgres:13@sha256:4689940c683801b4ab839ab3b0a0a3555a5fe425371422310944e89eca7d8068
     environment:

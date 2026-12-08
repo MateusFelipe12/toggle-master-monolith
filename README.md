@@ -91,6 +91,16 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
 
     O contêiner roda o código copiado para a imagem no build, não os arquivos da sua máquina. Depois de alterar o código, rode o comando de novo com `--build` para a mudança aparecer.
 
+    O compose sobe três serviços, nesta ordem:
+
+    | Serviço | O que faz | Quando |
+    | :-- | :-- | :-- |
+    | `db` | PostgreSQL local | primeiro; os outros esperam o health check dele passar |
+    | `migrate` | roda `flask init-db` (cria a tabela `flags`) e **termina** | quando o `db` está saudável |
+    | `app` | a API (Gunicorn) | só depois que o `migrate` termina com sucesso |
+
+    O `migrate` usa a mesma imagem e a mesma configuração da aplicação, só com outro comando. Por isso, no log aparece `migrate-1 exited with code 0` e, no `docker compose ps -a`, ele fica como `exited (0)`: é o esperado, a migração rodou e acabou. Se a migração falhar, a aplicação não sobe e o compose mostra `service "migrate" didn't complete successfully`. Para rodar só a migração de novo: `docker compose run --rm migrate`.
+
 5.  **Verifique se a aplicação está no ar:**
     Abra um novo terminal e execute o seguinte comando `curl` (se você mudou `PORT` no `.env`, troque `5000` pela porta escolhida):
     ```bash

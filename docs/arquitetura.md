@@ -2,7 +2,7 @@
 
 ## Por que esta aplicação é um monolito
 
-O MVP é um único processo Python. Rotas HTTP, validação, SQL e a criação da tabela `flags` estão em `app.py`. O `Dockerfile` gera uma imagem só, e o `entrypoint.sh` espera o Postgres, roda `flask init-db` e executa o comando padrão da imagem (`CMD`), que sobe o Gunicorn no mesmo container.
+O MVP é um único processo Python. Rotas HTTP, validação, SQL e a criação da tabela `flags` estão em `app.py`. O `Dockerfile` gera uma imagem só, e o `entrypoint.sh` espera o Postgres e executa o comando padrão da imagem (`CMD`), que sobe o Gunicorn no mesmo container. A criação da tabela (`flask init-db`) não fica no entrypoint: roda uma vez antes da aplicação, como processo separado com a mesma imagem (serviço `migrate` no Compose).
 
 Não há serviços separados para API, autenticação ou avaliação de flag. Um deploy publica a plataforma inteira.
 
