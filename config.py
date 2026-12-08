@@ -10,6 +10,7 @@ que importa este módulo).
 """
 
 import os
+import pathlib
 
 import psycopg2
 from psycopg2.extensions import parse_dsn
@@ -86,3 +87,6 @@ DB_WAIT_TIMEOUT = seconds("DB_WAIT_TIMEOUT", "60")
 
 # Porta HTTP da aplicação.
 PORT = port("PORT", "5000")
+
+_version_file = pathlib.Path(__file__).with_name("VERSION")
+APP_VERSION = (_version_file.read_text().strip() if _version_file.exists() else "") or "dev"

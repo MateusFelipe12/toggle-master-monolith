@@ -18,5 +18,9 @@ COPY config.py wait_for_db.py gunicorn.conf.py app.py ./
 # Documenta a porta padrão do processo (PORT, padrão 5000 no config.py).
 EXPOSE 5000
 
+ARG APP_VERSION=dev
+RUN echo "$APP_VERSION" > VERSION
+LABEL org.opencontainers.image.revision=$APP_VERSION
+
 ENTRYPOINT ["sh", "./entrypoint.sh"]
 CMD ["gunicorn", "app:app"]

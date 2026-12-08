@@ -109,9 +109,12 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     Você deve receber a seguinte resposta:
     ```json
     {
-      "status": "ok"
+      "status": "ok",
+      "version": "dev"
     }
     ```
+
+    O campo `version` mostra de qual commit veio a imagem que está rodando. Num build local ele é `dev`; nas imagens geradas pela pipeline, é o hash do commit.
 
 6.  **Para encerrar a execução:**
     No terminal onde o `docker-compose` está rodando, pressione `Ctrl + C`. Em seguida, para garantir que os contêineres e a rede sejam removidos, execute:

@@ -37,7 +37,7 @@ def init_db_command():
 
 @app.route('/health', methods=['GET'])
 def health_check():
-    return jsonify({"status": "ok"}), 200
+    return jsonify({"status": "ok", "version": config.APP_VERSION}), 200
 
 @app.route('/ready', methods=['GET'])
 def readiness_check():
