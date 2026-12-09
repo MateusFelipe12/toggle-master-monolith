@@ -102,7 +102,7 @@ Para facilitar o desenvolvimento, o projeto está configurado para rodar com Doc
     O `migrate` usa a mesma imagem e a mesma configuração da aplicação, só com outro comando. Por isso, no log aparece `migrate-1 exited with code 0` e, no `docker compose ps -a`, ele fica como `exited (0)`: é o esperado, a migração rodou e acabou. Se a migração falhar, a aplicação não sobe e o compose mostra `service "migrate" didn't complete successfully`. Para rodar só a migração de novo: `docker compose run --rm migrate`.
 
 5.  **Verifique se a aplicação está no ar:**
-    Abra um novo terminal e execute o seguinte comando `curl` (se você mudou `PORT` no `.env`, troque `5000` pela porta escolhida):
+    Abra um novo terminal e execute o seguinte comando `curl` (se você mudou `HOST_PORT` no `.env`, troque `5000` pela porta escolhida):
     ```bash
     curl http://localhost:5000/health
     ```
@@ -215,7 +215,7 @@ Este guia assume que você já criou uma instância EC2 e um banco de dados RDS,
 
 A EC2 não constrói nada. A pipeline do GitHub Actions gera a imagem a cada push na `main` e a publica no GitHub Container Registry (GHCR). A EC2 só baixa essa imagem e a executa com a configuração do ambiente. Não é preciso clonar o repositório nem instalar Python ou dependências na instância.
 
-> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a que estiver na `DATABASE_URL`) vindo do Security Group da sua EC2. A EC2 também precisa de saída para a internet na porta `443`, para baixar a imagem do GHCR (a regra de saída padrão do Security Group já permite).
+> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `HOST_PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a que estiver na `DATABASE_URL`) vindo do Security Group da sua EC2. A EC2 também precisa de saída para a internet na porta `443`, para baixar a imagem do GHCR (a regra de saída padrão do Security Group já permite).
 
 > **Arquitetura da instância:** a imagem é publicada só para `linux/amd64`. Use uma instância x86_64 (ex.: `t3.micro`), não uma Graviton/ARM (`t4g`, `m7g`...).
 
@@ -272,7 +272,7 @@ Crie o arquivo `.env` na mesma pasta (com `nano .env` ou `vi .env`), com os dado
 ```bash
 IMAGE_TAG=v1.0.0
 DATABASE_URL=postgresql://usuario:senha@endpoint-do-rds:5432/banco
-PORT=5000
+HOST_PORT=5000
 ```
 
 Depois, restrinja o acesso ao arquivo:
@@ -285,7 +285,7 @@ chmod 600 .env    # só o seu usuário consegue ler o arquivo
 | :-- | :-- | :-- |
 | `IMAGE_TAG` | sim | Versão da imagem, ex.: `v1.0.0` |
 | `DATABASE_URL` | sim | `postgresql://usuario:senha@endpoint-do-rds:5432/banco` |
-| `PORT` | não (padrão `5000`) | Porta publicada na EC2. Dentro do container a aplicação sempre escuta na `5000` |
+| `HOST_PORT` | não (padrão `5000`) | Porta publicada na EC2. Dentro do container a aplicação sempre escuta na `5000` |
 | `DB_WAIT_TIMEOUT` | não (padrão `60`) | Segundos que o container espera o RDS aceitar conexões antes de desistir |
 
 O Compose lê o `.env` da pasta e repassa ao container só as variáveis listadas no `compose.yaml`. Caracteres especiais na senha precisam ser codificados na URL (`@` vira `%40`).
@@ -322,7 +322,7 @@ Se a migração falhar, a aplicação não sobe e o Compose mostra `service "mig
 
 ### 5. Verifique o acesso
 
-Acesse a aplicação pelo IP Público ou pelo DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).
+Acesse a aplicação pelo IP Público ou pelo DNS Público da sua instância EC2, seguido da porta definida em `HOST_PORT` (padrão `5000`).
 Exemplo: `http://54.207.111.222:5000/health`
 
 A resposta traz a versão da imagem que está rodando, que é o commit de onde ela foi construída (o mesmo da tag `sha-<commit>`):
