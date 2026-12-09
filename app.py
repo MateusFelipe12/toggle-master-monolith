@@ -70,6 +70,7 @@ def create_flag():
     except psycopg2.IntegrityError:
         return jsonify({"error": f"A flag '{name}' já existe"}), 409
     except Exception as e:
+        app.logger.exception("Erro ao criar a flag '%s'", name)
         return jsonify({"error": "Erro interno no servidor ao criar a flag", "details": str(e)}), 500
     finally:
         if 'cur' in locals() and not cur.closed:
@@ -87,6 +88,7 @@ def get_flags():
         cur.execute("SELECT name, is_enabled FROM flags ORDER BY name")
         flags = cur.fetchall()
     except Exception as e:
+        app.logger.exception("Erro ao listar as flags")
         return jsonify({"error": "Erro interno no servidor ao buscar as flags", "details": str(e)}), 500
     finally:
         if 'cur' in locals() and not cur.closed:
@@ -104,6 +106,7 @@ def get_flag_status(name):
         cur.execute("SELECT name, is_enabled FROM flags WHERE name = %s", (name,))
         flag = cur.fetchone()
     except Exception as e:
+        app.logger.exception("Erro ao buscar a flag '%s'", name)
         return jsonify({"error": "Erro interno no servidor ao buscar a flag", "details": str(e)}), 500
     finally:
         if 'cur' in locals() and not cur.closed:
@@ -133,6 +136,7 @@ def update_flag(name):
             
         conn.commit()
     except Exception as e:
+        app.logger.exception("Erro ao atualizar a flag '%s'", name)
         return jsonify({"error": "Erro interno no servidor ao atualizar a flag", "details": str(e)}), 500
     finally:
         if 'cur' in locals() and not cur.closed:
