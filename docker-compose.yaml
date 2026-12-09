@@ -4,6 +4,7 @@ x-app: &app
   environment:
     - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
     - DB_WAIT_TIMEOUT=${DB_WAIT_TIMEOUT:-60}
+    - GUNICORN_CMD_ARGS=${GUNICORN_CMD_ARGS:-}
 
 services:
   migrate:

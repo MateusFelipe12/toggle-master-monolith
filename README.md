@@ -287,6 +287,7 @@ chmod 600 .env    # só o seu usuário consegue ler o arquivo
 | `DATABASE_URL` | sim | `postgresql://usuario:senha@endpoint-do-rds:5432/banco` |
 | `HOST_PORT` | não (padrão `5000`) | Porta publicada na EC2. Dentro do container a aplicação sempre escuta na `5000` |
 | `DB_WAIT_TIMEOUT` | não (padrão `60`) | Segundos que o container espera o RDS aceitar conexões antes de desistir |
+| `GUNICORN_CMD_ARGS` | não | Parâmetros extras do Gunicorn, ex.: `--workers 3`. Para aplicar, rode `docker compose up -d` de novo |
 
 O Compose lê o `.env` da pasta e repassa ao container só as variáveis listadas no `compose.yaml`. Caracteres especiais na senha precisam ser codificados na URL (`@` vira `%40`).
 
