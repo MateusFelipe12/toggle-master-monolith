@@ -14,10 +14,10 @@ set -eu
 # por release, antes da aplicação, e não a cada vez que um container sobe. Se
 # ficasse aqui, rodaria de novo a cada reinício do container e, com várias
 # instâncias, todas tentariam migrar o banco ao mesmo tempo.
-#   - No compose local, quem roda a migração é o serviço `migrate`, que usa
-#     esta mesma imagem e este mesmo entrypoint com o comando `flask init-db`.
-#   - Fora do compose: docker run --rm <imagem> flask init-db (ou, sem Docker,
-#     `flask init-db` antes do Gunicorn, como no README).
+#   - No compose (local e o docker-compose.prod.yaml da EC2), quem roda a
+#     migração é o serviço `migrate`, que usa esta mesma imagem e este mesmo
+#     entrypoint com o comando `flask init-db`.
+#   - Fora do compose: docker run --rm <imagem> flask init-db.
 
 # Valida a configuração (via config.py) e aguarda o banco de dados ficar
 # disponível (loop e timeout em wait_for_db.py). Se faltar uma variável ou o

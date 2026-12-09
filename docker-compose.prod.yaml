@@ -1,0 +1,24 @@
+# Produção (EC2): roda a imagem publicada pela pipeline, sem build e sem banco
+# local. O banco é o RDS, apontado pela DATABASE_URL do .env.
+# Para trocar de versão (ou voltar para uma anterior), mude a IMAGE_TAG.
+
+x-app: &app
+  image: ghcr.io/mateusfelipe12/toggle-master-monolith:${IMAGE_TAG:?IMAGE_TAG is required}
+  environment:
+    - DATABASE_URL=${DATABASE_URL:?DATABASE_URL is required}
+    - DB_WAIT_TIMEOUT=${DB_WAIT_TIMEOUT:-60}
+
+services:
+  migrate:
+    <<: *app
+    command: ["flask", "init-db"]
+
+  app:
+    <<: *app
+    ports:
+      - "${PORT:-5000}:5000"
+    # Sobe de novo se o processo cair e quando a EC2 reinicia.
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully

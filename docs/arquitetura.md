@@ -33,8 +33,10 @@ flowchart LR
       spare[Reservada ao subnet group]
     end
   end
+  ghcr[GHCR: imagem publicada pela pipeline]
   user -->|HTTP 5000| igw --> ec2
   ec2 -->|5432 apenas do SG da EC2| rds
+  ec2 -->|docker pull, HTTPS 443| igw -.-> ghcr
 ```
 
 Arquivo editável: [diagrama/toggle-master-fase1.drawio](diagrama/toggle-master-fase1.drawio).
@@ -43,16 +45,20 @@ Arquivo editável: [diagrama/toggle-master-fase1.drawio](diagrama/toggle-master-
 
 | Grupo | Inbound | Quem fala com quem |
 |---|---|---|
-| `sg-ec2` | 22 só do IP de administração; 5000 da internet para a API | Cliente entra na EC2. SSH fica restrito |
+| `sg-ec2` | 22 só do IP de administração; 5000 da internet para a API | Cliente entra na EC2. SSH fica restrito. A saída padrão (liberada) permite à EC2 baixar a imagem do GHCR na 443 |
 | `sg-rds` | 5432 com origem `sg-ec2` | Só a EC2 alcança o Postgres |
 
-O enunciado também cita 80 e 443. O processo desta fase escuta na porta definida em `PORT`, com padrão 5000 (`gunicorn app:app`, com endereço e porta lidos do `gunicorn.conf.py`). A porta aberta para o teste público é a 5000. 80 e 443 entram no desenho se um proxy passar a terminar HTTP na frente do Gunicorn.
+O enunciado também cita 80 e 443. Dentro do container, o Gunicorn escuta na 5000 (`gunicorn app:app`, com endereço e porta lidos do `gunicorn.conf.py`), e o Compose publica essa porta na EC2 na porta definida em `PORT`, com padrão 5000. A porta aberta para o teste público é a 5000. 80 e 443 entram no desenho se um proxy passar a terminar HTTP na frente do Gunicorn.
 
-A conexão com o RDS entra como uma única string de conexão (`DATABASE_URL`), só como variável de ambiente na sessão da EC2, carregada de um `.env` criado a partir do `.env.sample`. Esse valor fica fora do código e do Git, e a aplicação não sobe se ele faltar ou estiver incompleto. No Compose local a mesma variável vem do `.env` e aponta para o serviço `db`.
+A conexão com o RDS entra como uma única string de conexão (`DATABASE_URL`), guardada no `.env` da EC2 (com `chmod 600`). O Compose lê esse arquivo e injeta o valor no container como variável de ambiente. Esse valor fica fora do código e do Git, e a aplicação não sobe se ele faltar ou estiver incompleto. No Compose local a mesma variável vem do `.env` e aponta para o serviço `db`.
 
 ## Decisões
 
 - PostgreSQL no RDS, alinhado ao `psycopg2` e à imagem `postgres:13` do Compose.
 - Instância pequena (`t3.micro` ou equivalente do Free Tier / AWS Academy) e RDS single-AZ, porque o objetivo da fase é validar o caminho de deploy.
-- Aplicação instalada na EC2 com `venv` e Gunicorn em foreground, como no guia do repositório. A sessão SSH precisa permanecer aberta durante a demonstração.
+- Aplicação rodando na EC2 em container, com `docker compose` e o `docker-compose.prod.yaml`, como no guia do repositório. A EC2 não constrói nada: baixa a imagem que a pipeline publicou no GHCR. O container fica em segundo plano com `restart: unless-stopped`, então a sessão SSH não precisa ficar aberta.
+- Imagem no GitHub Container Registry (GHCR): fica junto do repositório e a pipeline publica com o `GITHUB_TOKEN`, sem credencial extra. O ECR foi descartado porque as credenciais do AWS Academy expiram e a pipeline perderia o acesso.
+- Versão gerada pela pipeline com semver (semantic-release e Conventional Commits). Toda imagem recebe a tag `sha-<commit>`, e as releases recebem também `vX.Y.Z`. A EC2 roda sempre uma `vX.Y.Z`, definida na `IMAGE_TAG`.
+- Pacote público no GHCR. A imagem não carrega segredo (a config vem do ambiente) e o código já é público, então a EC2 baixa sem `docker login` e sem token guardado na instância.
+- Instância x86_64, porque a imagem é publicada só para `linux/amd64`.
 - Região única, definida na hora do provisionamento e repetida na calculadora de preços. O print da estimativa mensal vai no relatório de entrega.

@@ -213,123 +213,148 @@ Sua missão é pegar esta aplicação monolítica e implantá-la na AWS. O ambie
 
 Este guia assume que você já criou uma instância EC2 e um banco de dados RDS, e que consegue se conectar à sua EC2 via SSH.
 
-> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a que estiver na `DATABASE_URL`) vindo do Security Group da sua EC2.
+A EC2 não constrói nada. A pipeline do GitHub Actions gera a imagem a cada push na `main` e a publica no GitHub Container Registry (GHCR). A EC2 só baixa essa imagem e a executa com a configuração do ambiente. Não é preciso clonar o repositório nem instalar Python ou dependências na instância.
 
-> **Versão do Python:** a aplicação usa **Python 3.9.25** (a mesma versão da imagem do `Dockerfile`), declarado no arquivo `.python-version`. O `requirements.txt` foi gerado para essa versão, então **não use o `python3` do sistema**: ele muda conforme a distribuição e pode quebrar a instalação das dependências. Os passos abaixo usam o [uv](https://docs.astral.sh/uv/), que lê o `.python-version` e instala a versão correta.
+> **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a que estiver na `DATABASE_URL`) vindo do Security Group da sua EC2. A EC2 também precisa de saída para a internet na porta `443`, para baixar a imagem do GHCR (a regra de saída padrão do Security Group já permite).
+
+> **Arquitetura da instância:** a imagem é publicada só para `linux/amd64`. Use uma instância x86_64 (ex.: `t3.micro`), não uma Graviton/ARM (`t4g`, `m7g`...).
+
+### Versões disponíveis
+
+Cada push na `main` publica a imagem com a tag `sha-<commit>`. Quando os commits geram uma release (Conventional Commits: `feat` ou `fix`), a mesma imagem recebe também a tag `vX.Y.Z`. As versões aparecem nas [Releases](https://github.com/MateusFelipe12/toggle-master-monolith/releases) do repositório e no [pacote do GHCR](https://github.com/MateusFelipe12/toggle-master-monolith/pkgs/container/toggle-master-monolith). Em produção, use sempre uma tag `vX.Y.Z`.
+
+O pacote é público: a imagem não carrega nenhum segredo (a configuração vem do ambiente) e a EC2 baixa sem `docker login`.
+
+### 1. Instale o Docker
 
 Escolha a opção correspondente ao sistema operacional da sua instância EC2.
 
-### Opção A: Para Amazon Linux 2 ou Amazon Linux 2023
+**Opção A: Amazon Linux 2023**
 
-1.  **Atualize o sistema e instale as ferramentas:**
+```bash
+sudo dnf install -y docker
+sudo systemctl enable --now docker    # liga o Docker e o configura para subir no boot
+sudo usermod -aG docker $USER
+# O Amazon Linux não traz o plugin do Compose: instale a partir da release oficial.
+sudo mkdir -p /usr/local/lib/docker/cli-plugins
+sudo curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+```
+
+**Opção B: Ubuntu Server 22.04 / 24.04 LTS**
+
+```bash
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh    # instala o Docker Engine e o plugin do Compose
+sudo usermod -aG docker $USER
+```
+
+Nas duas opções, saia da sessão SSH e entre de novo, para o grupo `docker` passar a valer, e confira a instalação:
+
+```bash
+docker compose version
+```
+
+### 2. Prepare a pasta do deploy
+
+```bash
+mkdir -p ~/togglemaster && cd ~/togglemaster
+curl -fsSL https://raw.githubusercontent.com/MateusFelipe12/toggle-master-monolith/main/docker-compose.prod.yaml -o compose.yaml
+```
+
+O `docker-compose.prod.yaml` só descreve como rodar a imagem: serviços, porta e variáveis. O código está dentro da imagem. Salvo como `compose.yaml`, o `docker compose` encontra o arquivo sozinho nesta pasta, sem precisar de `-f`.
+
+### 3. Configure as variáveis de ambiente
+
+Crie o arquivo `.env` na mesma pasta (com `nano .env` ou `vi .env`), com os dados do seu RDS e a versão que vai rodar:
+
+```bash
+IMAGE_TAG=v1.0.0
+DATABASE_URL=postgresql://usuario:senha@endpoint-do-rds:5432/banco
+PORT=5000
+```
+
+Depois, restrinja o acesso ao arquivo:
+
+```bash
+chmod 600 .env    # só o seu usuário consegue ler o arquivo
+```
+
+| Variável | Obrigatória | Valor na EC2 |
+| :-- | :-- | :-- |
+| `IMAGE_TAG` | sim | Versão da imagem, ex.: `v1.0.0` |
+| `DATABASE_URL` | sim | `postgresql://usuario:senha@endpoint-do-rds:5432/banco` |
+| `PORT` | não (padrão `5000`) | Porta publicada na EC2. Dentro do container a aplicação sempre escuta na `5000` |
+| `DB_WAIT_TIMEOUT` | não (padrão `60`) | Segundos que o container espera o RDS aceitar conexões antes de desistir |
+
+O Compose lê o `.env` da pasta e repassa ao container só as variáveis listadas no `compose.yaml`. Caracteres especiais na senha precisam ser codificados na URL (`@` vira `%40`).
+
+> **⚠️ AVISO DE SEGURANÇA:** O `.env` fica só no disco da EC2. **NUNCA** salve suas senhas e endpoints diretamente no código ou em arquivos versionados no Git!
+
+Se faltar `IMAGE_TAG` ou `DATABASE_URL`, o `docker compose` se recusa a subir e diz qual variável falta. Se a `DATABASE_URL` estiver incompleta ou uma porta tiver valor inválido, o container encerra com uma mensagem `Erro de configuração: ...` que diz qual variável corrigir.
+
+### 4. Suba a aplicação
+
+```bash
+docker compose pull     # baixa a imagem da versão definida em IMAGE_TAG
+docker compose up -d
+```
+
+O Compose sobe dois serviços, nesta ordem:
+
+| Serviço | O que faz | Quando sobe |
+| :-- | :-- | :-- |
+| `migrate` | cria a tabela `flags` no RDS (`flask init-db`) e termina | primeiro |
+| `app` | a API (Gunicorn) | só depois que o `migrate` termina com sucesso |
+
+A migração pode rodar quantas vezes for preciso: ela só cria a tabela se ela não existir. O `-d` roda tudo em segundo plano, então a aplicação continua de pé depois que você fecha a sessão SSH. O `restart: unless-stopped` do `app` sobe o container de novo se o processo cair ou se a EC2 reiniciar.
+
+Para conferir:
+
+```bash
+docker compose ps -a            # migrate: exited (0); app: running
+docker compose logs migrate     # última linha: Tabela 'flags' inicializada com sucesso.
+docker compose logs -f app      # log da API (Ctrl + C sai do log, a aplicação continua rodando)
+```
+
+Se a migração falhar, a aplicação não sobe e o Compose mostra `service "migrate" didn't complete successfully`. O motivo aparece em `docker compose logs migrate`. Corrija o problema (em geral a `DATABASE_URL` ou o Security Group do RDS) e rode `docker compose up -d` de novo.
+
+### 5. Verifique o acesso
+
+Acesse a aplicação pelo IP Público ou pelo DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).
+Exemplo: `http://54.207.111.222:5000/health`
+
+A resposta traz a versão da imagem que está rodando, que é o commit de onde ela foi construída (o mesmo da tag `sha-<commit>`):
+
+```json
+{
+  "status": "ok",
+  "version": "c002577"
+}
+```
+
+Para confirmar que a aplicação também alcança o RDS e a tabela existe, acesse `/ready` (exemplo: `http://54.207.111.222:5000/ready`). A resposta deve ser `{"status": "ready"}`. Se vier `503` com `{"status": "unavailable"}`, o motivo aparece em `docker compose logs app`. Em um health check de balanceador de carga, use o `/ready`: ele tira a instância do ar quando ela não consegue atender requisições.
+
+### Atualizar ou voltar para uma versão anterior
+
+1. Troque a `IMAGE_TAG` no `.env` pela versão desejada: uma nova (ex.: `v1.1.0`) ou a anterior, para fazer rollback.
+2. Baixe a imagem e recrie os containers:
+
     ```bash
-    sudo yum update -y
-    sudo yum install -y git
+    docker compose pull
+    docker compose up -d
     ```
 
-2.  **Clone o repositório do seu projeto:**
-    ```bash
-    git clone <url-do-seu-repositorio>
-    cd toggle-master-monolith
-    ```
+O Compose roda o `migrate` de novo e troca o container do `app` pelo da nova imagem. Nada é construído na EC2: voltar uma versão é apontar para uma imagem que já existe no registry. O rollback troca o código, mas não desfaz mudanças feitas no banco.
 
-3.  **Instale o `uv` e crie o ambiente virtual com a versão correta do Python:**
-    ```bash
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    source $HOME/.local/bin/env
-    uv venv venv
-    source venv/bin/activate
-    python --version    # deve mostrar Python 3.9.25
-    ```
+### Parar a aplicação
 
-4.  **Instale as dependências da aplicação:**
-    ```bash
-    uv pip install -r requirements.txt
-    ```
+```bash
+docker compose down
+```
 
-### Opção B: Para Ubuntu Server 20.04 / 22.04 LTS
-
-1.  **Atualize o sistema e instale as ferramentas:**
-    ```bash
-    sudo apt update && sudo apt upgrade -y
-    sudo apt install -y git curl
-    ```
-
-2.  **Clone o repositório do seu projeto:**
-    ```bash
-    git clone <url-do-seu-repositorio>
-    cd toggle-master-monolith
-    ```
-
-3.  **Instale o `uv` e crie o ambiente virtual com a versão correta do Python:**
-    ```bash
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    source $HOME/.local/bin/env
-    uv venv venv
-    source venv/bin/activate
-    python --version    # deve mostrar Python 3.9.25
-    ```
-
-4.  **Instale as dependências da aplicação:**
-    ```bash
-    # O venv criado pelo uv não inclui o pip; use o "uv pip".
-    uv pip install -r requirements.txt
-    ```
-
----
-
-### Executando a Aplicação (Comandos iguais para ambos os sistemas)
-
-Após instalar as dependências, siga estes passos para configurar e rodar a aplicação.
-
-1.  **Configure as variáveis de ambiente:**
-    A aplicação lê toda a configuração do ambiente, e o arquivo `.env.sample` lista todas as variáveis. Copie o modelo, edite o `.env` (com `nano .env` ou `vi .env`) preenchendo os dados do seu RDS e carregue o arquivo no terminal:
-
-    ```bash
-    cp .env.sample .env
-    chmod 600 .env    # só o seu usuário consegue ler o arquivo
-    # edite o .env: troque a DATABASE_URL pelos dados do RDS e apague o bloco POSTGRES_*
-    set -a; . ./.env; set +a
-    ```
-
-    O `set -a` faz o shell exportar todas as variáveis lidas do arquivo, como se cada linha tivesse um `export`. Elas valem só para a sessão atual do terminal: ao abrir uma nova sessão SSH, rode o `set -a; . ./.env; set +a` de novo.
-
-    | Variável | Obrigatória | Valor na EC2 |
-    | :-- | :-- | :-- |
-    | `DATABASE_URL` | sim | `postgresql://usuario:senha@endpoint-do-rds:5432/banco` |
-    | `PORT` | não (padrão `5000`) | Porta HTTP da aplicação |
-
-    Caracteres especiais na senha precisam ser codificados na URL (`@` vira `%40`). As variáveis `POSTGRES_*` e o `DB_WAIT_TIMEOUT` também estão no `.env.sample`, mas só são usados no Docker.
-
-    > **⚠️ AVISO DE SEGURANÇA:** O `.env` está no `.gitignore` e nunca deve ser commitado. **NUNCA** salve suas senhas e endpoints diretamente no código ou em arquivos versionados no Git!
-
-    Se faltar uma variável obrigatória (ou a `DATABASE_URL` estiver incompleta, ou uma porta tiver valor inválido), a aplicação não sobe: o Gunicorn encerra antes de abrir a porta, com uma mensagem `Erro de configuração: ...` que diz qual variável corrigir.
-
-2.  **Crie a tabela no banco:**
-    Antes da primeira subida, crie a tabela `flags` no RDS. O comando pode ser repetido sem risco, porque só cria a tabela se ela não existir:
-
-    ```bash
-    flask init-db
-    ```
-
-    Se der certo, a última linha é `Tabela 'flags' inicializada com sucesso.`. Se falhar, o comando mostra `Error: Falha ao inicializar o banco de dados: ...` com o motivo e sai com erro. Nesse caso, corrija o problema antes de subir a aplicação, porque sem a tabela toda requisição às flags falha.
-
-3.  **Inicie a aplicação com Gunicorn:**
-    Gunicorn é um servidor WSGI recomendado para produção. O comando `0.0.0.0` faz com que a aplicação escute em todas as interfaces de rede da EC2, tornando-a acessível publicamente.
-
-    ```bash
-    gunicorn app:app
-    ```
-
-    Rode o comando na pasta do projeto: o Gunicorn carrega dali o `gunicorn.conf.py`, que define o endereço (`0.0.0.0`) e a porta (`PORT`, ou `5000` se ela não estiver definida). Ajustes do Gunicorn, como o número de workers, podem ser passados pela variável `GUNICORN_CMD_ARGS` (exemplo: `GUNICORN_CMD_ARGS="--workers 3"`).
-
-4.  **Verifique o acesso:**
-    A aplicação estará rodando. Agora você pode acessá-la usando o IP Público ou o DNS Público da sua instância EC2, seguido da porta definida em `PORT` (padrão `5000`).
-    Exemplo: `http://54.207.111.222:5000/health`
-
-    Para confirmar que a aplicação também alcança o RDS e a tabela existe, acesse `/ready` (exemplo: `http://54.207.111.222:5000/ready`). A resposta deve ser `{"status": "ready"}`. Se vier `503` com `{"status": "unavailable"}`, o motivo aparece no log do Gunicorn. Em um health check de balanceador de carga, use o `/ready`: ele tira a instância do ar quando ela não consegue atender requisições.
-
-> **Nota:** O comando `gunicorn` acima executa a aplicação no *foreground*. Se você fechar sua sessão SSH, a aplicação irá parar. Em um ambiente de produção real, usaríamos um gerenciador de processos como `systemd` para rodar a aplicação como um serviço, mas para este desafio, rodar no foreground é suficiente.
+Remove os containers. Os dados ficam no RDS e não são afetados. Depois de um `down`, a aplicação só volta com um novo `docker compose up -d`.
 
 ---
 

@@ -5,8 +5,8 @@ roda no import: se faltar uma variável obrigatória ou se um valor for
 inválido, o processo não sobe e a mensagem diz qual variável corrigir.
 
 Isso vale tanto no Docker (o wait_for_db.py importa este módulo antes do
-Gunicorn subir) quanto no deploy direto na EC2 (o Gunicorn importa o app.py,
-que importa este módulo).
+Gunicorn subir) quanto fora dele, rodando o Gunicorn direto (o Gunicorn
+importa o app.py, que importa este módulo).
 """
 
 import os
