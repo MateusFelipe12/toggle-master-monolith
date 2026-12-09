@@ -54,7 +54,7 @@ A conexão com o RDS entra como uma única string de conexão (`DATABASE_URL`), 
 
 ## Decisões
 
-- PostgreSQL no RDS, alinhado ao `psycopg2` e à imagem `postgres:13` do Compose.
+- PostgreSQL 18 no RDS, a mesma versão major da imagem `postgres:18` do Compose. A 13 já saiu do suporte padrão do RDS.
 - Instância pequena (`t3.micro` ou equivalente do Free Tier / AWS Academy) e RDS single-AZ, porque o objetivo da fase é validar o caminho de deploy.
 - Aplicação rodando na EC2 em container, com `docker compose` e o `docker-compose.prod.yaml`, como no guia do repositório. A EC2 não constrói nada: baixa a imagem que a pipeline publicou no GHCR. O container fica em segundo plano com `restart: unless-stopped`, então a sessão SSH não precisa ficar aberta.
 - Imagem no GitHub Container Registry (GHCR): fica junto do repositório e a pipeline publica com o `GITHUB_TOKEN`, sem credencial extra. O ECR foi descartado porque as credenciais do AWS Academy expiram e a pipeline perderia o acesso.

@@ -213,6 +213,8 @@ Sua missão é pegar esta aplicação monolítica e implantá-la na AWS. O ambie
 
 Este guia assume que você já criou uma instância EC2 e um banco de dados RDS, e que consegue se conectar à sua EC2 via SSH.
 
+Crie o RDS com **PostgreSQL 18**, a mesma versão major do banco local do Compose (`postgres:18`).
+
 A EC2 não constrói nada. A pipeline do GitHub Actions gera a imagem a cada push na `main` e a publica no GitHub Container Registry (GHCR). A EC2 só baixa essa imagem e a executa com a configuração do ambiente. Não é preciso clonar o repositório nem instalar Python ou dependências na instância.
 
 > **Importante:** Lembre-se de configurar o **Security Group** da sua instância EC2 para permitir tráfego de entrada na porta da aplicação (`5000`, ou a que você definir em `HOST_PORT`) e na porta `22` (para o SSH). O Security Group do RDS deve permitir tráfego na porta do banco (`5432`, ou a que estiver na `DATABASE_URL`) vindo do Security Group da sua EC2. A EC2 também precisa de saída para a internet na porta `443`, para baixar a imagem do GHCR (a regra de saída padrão do Security Group já permite).
